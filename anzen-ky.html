@@ -1649,7 +1649,7 @@ function applyKantokuDay(d){
     if(!state.r.place){ const pl=kojiToPlace(state.r.koji_name); if(pl) state.r.place=pl; }
   }
   if(d.weather!=null)state.r.weather=d.weather;
-  if(Array.isArray(d.works)&&d.works.length)state.r.works=d.works.map(w=>({kind:(w&&w.kind)||'',content:(w&&w.content)||''}));
+  if(Array.isArray(d.works)&&d.works.length)state.r.works=d.works.map(w=>({kind:(w&&w.kind)||'',content:(w&&w.content)||''})).filter(w=>w.kind||w.content);
   if(Array.isArray(d.machines))state.r.machines=d.machines.map(m=>(m&&m.machine)?m.machine:(typeof m==='string'?m:'')).filter(Boolean);
   if(Array.isArray(d.workers)&&d.workers.length){
     // 工事日報は苗字。KY日報はフルネームが必要なので登録済み作業員のフルネームに変換し、
@@ -1698,7 +1698,8 @@ function applyKantokuDay(d){
       if(g){names.forEach(nm=>{if(!g.names.includes(nm))g.names.push(nm);});}
       else state.r.workers.push({company:co,kind:'下請',shokucho:'',names});
     }
-    // 下請の作業内容を本日の作業に追加（同じ内容は重複させない）
+    // 下請の作業内容を本日の作業に追加（同じ内容は重複させない）。空の行は先に消して、元請の作業が無い日は下請の作業が一番上に来るようにする
+    state.r.works=state.r.works.filter(x=>x&&(x.kind||x.content));
     subWorks.forEach(sw=>{ if(!state.r.works.some(x=>(x.content||'')===sw.content))state.r.works.push(sw); });
   }
   // 現場代理人：取り込み前に選んでいた人、無ければ同じ工事の前回の日報の人を自動で入れる（工事日報には代理人が無いため）
@@ -1706,6 +1707,7 @@ function applyKantokuDay(d){
     const g=(state.kyBatch&&state.kyBatch.genba)||lastGenbaOfKoji(state.r.koji_name);
     if(g) applyGenba(g);
   }
+  if(!Array.isArray(state.r.works)||!state.r.works.length)state.r.works=[{kind:'',content:''}]; // 作業が1つも無い日は、入力用の空欄を1行だけ残す
   syncKyContentFromWorks(); // ③KY活動（危険・対策）を工種から自動で下書き
 }
 
