@@ -1688,7 +1688,8 @@ function applyKantokuDay(d){
         names.forEach(nm=>{if(nm&&!arr.includes(nm))arr.push(nm);});
       }
       const wk=((sc&&sc.work)||'').trim();
-      if(wk)subWorks.push({kind:'',content:wk});
+      const kd=((sc&&sc.kind)||'').trim();
+      if(wk)subWorks.push({kind:kd,content:wk});
     });
     // 下請グループを元請の下（末尾）に追加。同じ会社が既にあれば名前を統合
     for(const [co,names] of subMap){

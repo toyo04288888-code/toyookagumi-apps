@@ -214,7 +214,7 @@
       <button class="btn sm right" id="addSubcon">＋下請</button>
     </div>
     <table class="sec-tbl"><thead><tr><th style="width:22%">会社名</th><th>作業員名（複数は「、」区切り）</th>
-      <th style="width:70px">開始</th><th style="width:70px">終了</th><th style="width:26%">作業内容</th><th style="width:30px"></th></tr></thead>
+      <th style="width:70px">開始</th><th style="width:70px">終了</th><th style="width:15%">工種</th><th style="width:20%">作業内容</th><th style="width:30px"></th></tr></thead>
       <tbody id="subconBody"></tbody></table>
   </div>
 
@@ -377,6 +377,7 @@ create policy "all km" on koji_master for all using(true) with check(true);</pre
 <datalist id="buyItemList"></datalist>
 <datalist id="supplierList"></datalist>
 <datalist id="subconCoList"></datalist>
+<datalist id="subconKindList"></datalist>
 <datalist id="subconWorkList"></datalist>
 
 <div id="updOverlay">
@@ -567,6 +568,7 @@ function updateKindList(){
   fill('buyItemList',recentValues(pur,'item'));
   fill('supplierList',recentValues(pur,'supplier'));
   fill('subconCoList',recentValues(sub,'company'));
+  fill('subconKindList',recentValues(sub,'kind'));
   fill('subconWorkList',recentValues(sub,'work'));
 }
 function renderWorks(){
@@ -672,15 +674,16 @@ function renderSubcon(){
     const tr=document.createElement('tr');
     tr.innerHTML=`<td><input class="co" list="subconCoList"></td><td><input class="nm" placeholder="山田、田中"></td>
       <td><input class="st" placeholder="8:00"></td><td><input class="et" placeholder="17:00"></td>
+      <td><input class="kd" placeholder="工種" list="subconKindList"></td>
       <td><input class="wk" placeholder="作業内容" list="subconWorkList"></td>
       <td><button class="del">×</button></td>`;
     const set=(sel,k)=>{const el=tr.querySelector(sel);el.value=sc[k]||'';el.oninput=e=>sc[k]=e.target.value;};
-    set('.co','company');set('.nm','names');set('.st','start');set('.et','end');set('.wk','work');
+    set('.co','company');set('.nm','names');set('.st','start');set('.et','end');set('.kd','kind');set('.wk','work');
     tr.querySelector('.del').onclick=()=>{state.r.subcon.splice(state.r.subcon.indexOf(sc),1);renderSubcon();};
     tb.appendChild(tr);
   });
 }
-$('addSubcon').onclick=()=>{if(!Array.isArray(state.r.subcon))state.r.subcon=[];state.r.subcon.push({company:'',names:'',start:'8:00',end:'17:00',work:''});renderSubcon();};
+$('addSubcon').onclick=()=>{if(!Array.isArray(state.r.subcon))state.r.subcon=[];state.r.subcon.push({company:'',names:'',start:'8:00',end:'17:00',kind:'',work:''});renderSubcon();};
 
 function renderAll(){loadBasicToForm();renderWorks();renderMachine();renderBuy();renderWorker();renderSubcon();}
 
