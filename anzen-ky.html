@@ -1474,7 +1474,28 @@ function renderPatrolPersonSelect(){
 function renderTbmSelect(){
   const cur=state.r.tbm||'';
   const opts=[...new Set([...getTbms(), ...(cur?[cur]:[])])];
-  $('f_tbm').innerHTML='<option value="">選択…</option>'+opts.map(n=>`<option value="${esc(n)}" ${n===cur?'selected':''}>${esc(n)}</option>`).join('');
+  const used=tbmRecentUse(state.r.report_date); // 4週間以内に別の週で使ったTBM → 選べない
+  $('f_tbm').innerHTML='<option value="">選択…</option>'+opts.map(n=>{
+    if(n!==cur&&used.has(n)){const d=used.get(n);return `<option value="${esc(n)}" disabled>${esc(n)}（${d.slice(5,7)*1}/${d.slice(8,10)*1}に使用済み）</option>`;}
+    return `<option value="${esc(n)}" ${n===cur?'selected':''}>${esc(n)}</option>`;
+  }).join('');
+}
+// 同じTBMは4週間（28日）あけて使う。基準日の前後28日未満に、別の週の日報で使われたTBM → 使用日の Map
+function tbmRecentUse(dateStr){
+  const m=new Map();
+  if(!dateStr)return m;
+  const base=new Date(dateStr+'T00:00:00');if(isNaN(base))return m;
+  const wk=weekKeyOf(dateStr);
+  state.reports.forEach(r=>{
+    if(!r.report_date||!r.tbm||r.id===state.r.id)return;
+    if(weekKeyOf(r.report_date)===wk)return; // 同じ週は同じTBMでOK
+    const d=new Date(r.report_date+'T00:00:00');if(isNaN(d))return;
+    if(Math.abs(d-base)/86400000<28){
+      const prev=m.get(r.tbm);
+      if(!prev||r.report_date>prev)m.set(r.tbm,r.report_date);
+    }
+  });
+  return m;
 }
 // その日付が属する週の月曜の日付（YYYY-MM-DD）を返す
 function weekKeyOf(dateStr){
@@ -1495,8 +1516,9 @@ function weekTbm(dateStr){
 function applyWeekTbm(){
   const hint=$('tbmWeekHint');if(!hint)return;
   const wt=weekTbm(state.r.report_date);
-  if(wt && !state.r.tbm){ state.r.tbm=wt; renderTbmSelect(); }
-  hint.textContent = wt ? `※ 今週（月〜金）のTBM：「${wt}」（同じでOK。変える場合はプルダウンで選択）` : '';
+  if(wt && !state.r.tbm){ state.r.tbm=wt; }
+  renderTbmSelect();
+  hint.textContent = wt ? `※ 今週（月〜金）のTBM：「${wt}」（同じでOK。変える場合はプルダウンで選択）` : '※ 4週間以内に使ったTBMは選べません（グレー表示）';
 }
 
 /* ===== 体調確認・安全巡視・熱中症（固定チェックリスト） ===== */
