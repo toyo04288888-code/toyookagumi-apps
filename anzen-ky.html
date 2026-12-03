@@ -1624,7 +1624,7 @@ async function importFromKantoku(){
   if(rows.length>1){
     const cur=state.r.report_date||'';
     let defIdx=rows.findIndex(r=>r.report_date===cur); if(defIdx<0)defIdx=0;
-    const fmt=r=>{const dat=r.data||r;const w=(dat.weather||'');const wk=Array.isArray(dat.works)?dat.works.map(x=>x&&x.content).filter(Boolean).join('・'):'';return `${r.report_date||'(日付なし)'}${w?'（'+w+'）':''}${wk?' '+wk:''}`;};
+    const fmt=r=>{const dat=r.data||r;const w=(dat.weather||'');const wk=[...(Array.isArray(dat.works)?dat.works.map(x=>x&&(x.content||x.kind)):[]),...(Array.isArray(dat.subcon)?dat.subcon.map(x=>x&&(x.work||x.kind)):[])].filter(Boolean).join('・');return `${r.report_date||'(日付なし)'}${w?'（'+w+'）':''}${wk?' '+wk:''}`;};
     const list=rows.map((r,i)=>`${i+1}: ${fmt(r)}`).join('\n');
     const ans=prompt('「'+koji+'」の工事日報から取り込む日を番号で選んでください。\n複数選ぶと、その日数分のKY日報を1枚ずつ作ります（カンマ区切り 例：1,3,5）：\n'+list,String(defIdx+1));
     if(ans==null)return;
@@ -1689,7 +1689,7 @@ function applyKantokuDay(d){
       }
       const wk=((sc&&sc.work)||'').trim();
       const kd=((sc&&sc.kind)||'').trim();
-      if(wk)subWorks.push({kind:kd,content:wk});
+      if(wk||kd)subWorks.push({kind:kd,content:wk}); // 工種だけ・作業内容だけの入力でも取り込む
     });
     // 下請グループを元請の下（末尾）に追加。同じ会社が既にあれば名前を統合
     for(const [co,names] of subMap){
@@ -1700,7 +1700,7 @@ function applyKantokuDay(d){
     }
     // 下請の作業内容を本日の作業に追加（同じ内容は重複させない）。空の行は先に消して、元請の作業が無い日は下請の作業が一番上に来るようにする
     state.r.works=state.r.works.filter(x=>x&&(x.kind||x.content));
-    subWorks.forEach(sw=>{ if(!state.r.works.some(x=>(x.content||'')===sw.content))state.r.works.push(sw); });
+    subWorks.forEach(sw=>{ if(!state.r.works.some(x=>(x.kind||'')===sw.kind&&(x.content||'')===sw.content))state.r.works.push(sw); });
   }
   // 現場代理人：取り込み前に選んでいた人、無ければ同じ工事の前回の日報の人を自動で入れる（工事日報には代理人が無いため）
   if(!state.r.genba){
