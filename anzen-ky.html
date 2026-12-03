@@ -156,7 +156,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
 
   <div class="card">
     <h2><span class="bar"></span>建設作業員名簿</h2>
-    <table>
+    <table style="table-layout:fixed;width:100%">
       <thead><tr><th style="width:20%">所属会社名</th><th style="width:14%">元請/下請</th><th style="width:16%">職長名</th><th>本日の作業員名（複数選択可）</th><th style="width:96px">並べ替え</th></tr></thead>
       <tbody id="workerBody"></tbody>
     </table>
@@ -816,7 +816,8 @@ function renderWorkers(){
         </select></td>
       <td><input class="wsh" list="wshList${idx}" value="${esc(w.shokucho)}" placeholder="職長名"><datalist id="wshList${idx}">${shokuOpts}</datalist></td>
       <td>
-        <button type="button" class="btn ghost small wna-btn" style="width:100%;text-align:left">${esc(namesLabel)}</button>
+        <textarea class="wna-txt" rows="2" placeholder="${esc(namesLabel)}" style="width:100%;box-sizing:border-box;resize:vertical;word-break:break-all;white-space:normal">${esc(w.names.join('、'))}</textarea>
+        <button type="button" class="btn ghost small wna-btn" style="margin-top:4px">一覧から選ぶ ▾</button>
         <div class="wna-panel hidden" style="border:1px solid var(--border);border-radius:8px;padding:8px;margin-top:6px;max-height:180px;overflow:auto;background:#fafbfc">
           <div style="display:flex;gap:6px;margin-bottom:6px">
             <input class="wna-add" placeholder="名前を直接入力（複数は「、」区切り）" style="flex:1">
@@ -836,9 +837,18 @@ function renderWorkers(){
     const btn=tr.querySelector('.wna-btn');
     const list=tr.querySelector('.wna-list');
     btn.onclick=()=>panel.classList.toggle('hidden');
-    const relabel=()=>{btn.textContent=w.names.length?w.names.join('、'):'作業員を選択・入力…';};
+    const txt=tr.querySelector('.wna-txt');
+    const relabel=()=>{txt.value=w.names.join('、');};
     const bindCb=cb=>{cb.onchange=()=>{w.names=w.names.includes(cb.value)?w.names.filter(n=>n!==cb.value):[...w.names,cb.value];relabel();};};
     list.querySelectorAll('input[type=checkbox]').forEach(bindCb);
+    // 名前を直接編集（取り込んだ名前も含めて自由に書き換え可。「、」「,」改行で区切る）
+    txt.oninput=()=>{w.names=txt.value.split(/[\n,、，]/).map(s=>s.trim()).filter(Boolean);};
+    // 編集が終わったら、一覧のチェックも内容に合わせて作り直す
+    txt.onchange=()=>{
+      const all=[...new Set([...workernames,...w.names])];
+      list.innerHTML=all.map(nm=>`<label style="display:flex;align-items:center;gap:6px;padding:3px 0;font-size:13px"><input type="checkbox" value="${esc(nm)}" ${w.names.includes(nm)?'checked':''}> ${esc(nm)}</label>`).join('')||'<div class="muted">下の欄に名前を直接入力するか、設定タブで作業員名を登録できます。</div>';
+      list.querySelectorAll('input[type=checkbox]').forEach(bindCb);
+    };
     // 直接入力で名前を追加（チェックボックスにも即反映・パネルは開いたまま）
     const addInput=tr.querySelector('.wna-add'), addBtn=tr.querySelector('.wna-addbtn');
     const addName=()=>{
