@@ -754,21 +754,21 @@ function renderMachines(){
 $('addMachine').onclick=()=>{if(!Array.isArray(state.r.machines))state.r.machines=[];state.r.machines.push('');renderMachines();};
 
 /* ===== KY活動記録 ===== */
-// 同じ工事の前日〜3日前のKY日報で使った「危険」「対策」を集める（文字 → [何日前,…]）
+// 同じ工事で日報が出ている直近3日分のKY日報で使った「危険」「対策」を集める（文字 → [日付,…]）
 function kyNormText(s){ return normWidth(String(s||'')).replace(/\s/g,''); }
 function kyRecentUsed(){
   const used={danger:new Map(), action:new Map()};
   const ds=state.r.report_date, koji=kyNormText(state.r.koji_name);
   if(!ds||!koji)return used;
-  const base=new Date(ds+'T00:00:00');
-  state.reports.forEach(r=>{
-    if(!r.report_date||r.id===state.r.id||kyNormText(r.koji_name)!==koji)return;
-    const diff=Math.round((base-new Date(r.report_date+'T00:00:00'))/86400000);
-    if(diff<1||diff>3)return;
+  // 同じ工事で、この日より前に日報が出ている日のうち、直近3日分（土日など日報の無い日は数えない）
+  const prev=state.reports.filter(r=>r.report_date&&r.report_date<ds&&r.id!==state.r.id&&kyNormText(r.koji_name)===koji);
+  const dates=[...new Set(prev.map(r=>r.report_date))].sort().reverse().slice(0,3);
+  prev.forEach(r=>{
+    if(!dates.includes(r.report_date))return;
     (r.ky||[]).forEach(k=>{
       [['danger',k&&k.danger],['action',k&&k.action]].forEach(([key,txt])=>{
         const t=kyNormText(txt); if(!t)return;
-        const arr=used[key].get(t)||[]; if(!arr.includes(diff))arr.push(diff); used[key].set(t,arr);
+        const arr=used[key].get(t)||[]; if(!arr.includes(r.report_date))arr.push(r.report_date); used[key].set(t,arr);
       });
     });
   });
@@ -776,8 +776,8 @@ function kyRecentUsed(){
 }
 function kyUsedWarning(map, txt){
   const days=map.get(kyNormText(txt)); if(!days)return '';
-  const lbl=days.sort((a,b)=>a-b).map(d=>d===1?'前日':d+'日前').join('・');
-  return `⚠ ${lbl}にも使っています。別の内容にしてください。`;
+  const lbl=days.sort().reverse().map(d=>{const p=d.split('-');return (+p[1])+'/'+(+p[2]);}).join('・');
+  return `⚠ ${lbl}の日報でも使っています。別の内容にしてください。`;
 }
 function renderKy(){
   const recent=kyRecentUsed();
@@ -807,7 +807,7 @@ function renderKy(){
       <td><input class="ka" list="kaList${idx}" value="${esc(k.action)}" placeholder="選択・入力"><datalist id="kaList${idx}">${aOpts.map(n=>`<option value="${esc(n)}"></option>`).join('')}</datalist><div class="ky-warn kaw"></div></td>
       <td><button class="del">×</button></td>`;
     const kc=tr.querySelector('.kc'), kd=tr.querySelector('.kd'), ka=tr.querySelector('.ka');
-    // 前日〜3日前に使った危険・対策なら注意書きを出す
+    // 直近3日分の日報で使った危険・対策なら注意書きを出す
     const kdw=tr.querySelector('.kdw'), kaw=tr.querySelector('.kaw');
     const showWarn=()=>{ kdw.textContent=kyUsedWarning(recent.danger,kd.value); kaw.textContent=kyUsedWarning(recent.action,ka.value); };
     showWarn();
@@ -1622,7 +1622,7 @@ function bindBasic(){
       const g=lastGenbaOfKoji(state.r.koji_name);
       if(g){ applyGenba(g); state.genbaAuto=true; }
     }
-    renderKy(); // 前日〜3日前に使った危険・対策の注意書きを、選んだ工事で出し直す
+    renderKy(); // 直近3日分の日報で使った危険・対策の注意書きを、選んだ工事で出し直す
   };
   $('f_place').onchange=e=>state.r.place=e.target.value;
   $('f_genba').onchange=e=>{ applyGenba(e.target.value); state.genbaAuto=false; };
