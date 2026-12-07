@@ -45,6 +45,8 @@
   table input,table select,table textarea{padding:6px 7px;font-size:13.5px}
   .del{background:none;border:none;color:var(--danger);font-size:18px;cursor:pointer;line-height:1;padding:2px 6px}
   .muted{color:var(--text-sub);font-size:12.5px}
+  .ky-warn{color:var(--danger);font-size:12px;font-weight:600;line-height:1.4}
+  .ky-warn:not(:empty){margin-top:3px}
   .chk-grid{display:grid;grid-template-columns:1fr auto auto;gap:6px 10px;align-items:center;padding:3px 0}
   .chk-grid .qi{font-size:13.5px}
   .chk-row-head{display:grid;grid-template-columns:1fr auto auto;gap:6px 10px;font-size:12px;color:var(--text-sub);font-weight:600;padding-bottom:2px;border-bottom:1px solid var(--border);margin-bottom:4px}
@@ -752,7 +754,33 @@ function renderMachines(){
 $('addMachine').onclick=()=>{if(!Array.isArray(state.r.machines))state.r.machines=[];state.r.machines.push('');renderMachines();};
 
 /* ===== KY活動記録 ===== */
+// 同じ工事の前日〜3日前のKY日報で使った「危険」「対策」を集める（文字 → [何日前,…]）
+function kyNormText(s){ return normWidth(String(s||'')).replace(/\s/g,''); }
+function kyRecentUsed(){
+  const used={danger:new Map(), action:new Map()};
+  const ds=state.r.report_date, koji=kyNormText(state.r.koji_name);
+  if(!ds||!koji)return used;
+  const base=new Date(ds+'T00:00:00');
+  state.reports.forEach(r=>{
+    if(!r.report_date||r.id===state.r.id||kyNormText(r.koji_name)!==koji)return;
+    const diff=Math.round((base-new Date(r.report_date+'T00:00:00'))/86400000);
+    if(diff<1||diff>3)return;
+    (r.ky||[]).forEach(k=>{
+      [['danger',k&&k.danger],['action',k&&k.action]].forEach(([key,txt])=>{
+        const t=kyNormText(txt); if(!t)return;
+        const arr=used[key].get(t)||[]; if(!arr.includes(diff))arr.push(diff); used[key].set(t,arr);
+      });
+    });
+  });
+  return used;
+}
+function kyUsedWarning(map, txt){
+  const days=map.get(kyNormText(txt)); if(!days)return '';
+  const lbl=days.sort((a,b)=>a-b).map(d=>d===1?'前日':d+'日前').join('・');
+  return `⚠ ${lbl}にも使っています。別の内容にしてください。`;
+}
 function renderKy(){
+  const recent=kyRecentUsed();
   const tb=$('kyBody');tb.innerHTML='';
   const examples=getKyExamples();
   const manualD=getDangers(), manualA=getActions();
@@ -775,10 +803,15 @@ function renderKy(){
     const tr=document.createElement('tr');
     // 作業内容・危険・対策は「選択も直接入力もできる」入力欄（datalistで候補表示）
     tr.innerHTML=`<td><input class="kc" list="kcList${idx}" value="${esc(k.content)}" placeholder="例：土工"><datalist id="kcList${idx}">${workOpts.map(n=>`<option value="${esc(n)}"></option>`).join('')}</datalist></td>
-      <td><input class="kd" list="kdList${idx}" value="${esc(k.danger)}" placeholder="選択・入力"><datalist id="kdList${idx}">${dOpts.map(n=>`<option value="${esc(n)}"></option>`).join('')}</datalist></td>
-      <td><input class="ka" list="kaList${idx}" value="${esc(k.action)}" placeholder="選択・入力"><datalist id="kaList${idx}">${aOpts.map(n=>`<option value="${esc(n)}"></option>`).join('')}</datalist></td>
+      <td><input class="kd" list="kdList${idx}" value="${esc(k.danger)}" placeholder="選択・入力"><datalist id="kdList${idx}">${dOpts.map(n=>`<option value="${esc(n)}"></option>`).join('')}</datalist><div class="ky-warn kdw"></div></td>
+      <td><input class="ka" list="kaList${idx}" value="${esc(k.action)}" placeholder="選択・入力"><datalist id="kaList${idx}">${aOpts.map(n=>`<option value="${esc(n)}"></option>`).join('')}</datalist><div class="ky-warn kaw"></div></td>
       <td><button class="del">×</button></td>`;
     const kc=tr.querySelector('.kc'), kd=tr.querySelector('.kd'), ka=tr.querySelector('.ka');
+    // 前日〜3日前に使った危険・対策なら注意書きを出す
+    const kdw=tr.querySelector('.kdw'), kaw=tr.querySelector('.kaw');
+    const showWarn=()=>{ kdw.textContent=kyUsedWarning(recent.danger,kd.value); kaw.textContent=kyUsedWarning(recent.action,ka.value); };
+    showWarn();
+    kd.addEventListener('input',showWarn); ka.addEventListener('input',showWarn);
     kc.oninput=e=>{ k.content=e.target.value; if(workOpts.some(w=>exWorkExact(w,e.target.value))) renderKy(); }; // 登録工種と完全一致したら即絞り込み
     kc.onchange=e=>{ k.content=e.target.value; renderKy(); }; // 作業内容が決まったら候補を絞り直す
     kd.oninput=e=>k.danger=e.target.value;
@@ -1576,7 +1609,7 @@ function applyNecchushoByDate(){
 /* ===== 基本情報バインド ===== */
 function bindBasic(){
   // 日付変更（手入力＝input／日付ピッカー確定＝change。端末差対応で両方に同じ処理をバインド）
-  const onDateChange=e=>{state.r.report_date=e.target.value;state.r.nendo=nendoFromDate(e.target.value);$('f_nendo').value=state.r.nendo;updateYoubi();applyWeekTbm();applyNecchushoByDate();};
+  const onDateChange=e=>{state.r.report_date=e.target.value;state.r.nendo=nendoFromDate(e.target.value);$('f_nendo').value=state.r.nendo;updateYoubi();applyWeekTbm();applyNecchushoByDate();renderKy();};
   $('f_date').oninput=onDateChange;
   $('f_date').onchange=onDateChange;
   $('f_weather').onchange=e=>state.r.weather=e.target.value;
@@ -1589,6 +1622,7 @@ function bindBasic(){
       const g=lastGenbaOfKoji(state.r.koji_name);
       if(g){ applyGenba(g); state.genbaAuto=true; }
     }
+    renderKy(); // 前日〜3日前に使った危険・対策の注意書きを、選んだ工事で出し直す
   };
   $('f_place').onchange=e=>state.r.place=e.target.value;
   $('f_genba').onchange=e=>{ applyGenba(e.target.value); state.genbaAuto=false; };
