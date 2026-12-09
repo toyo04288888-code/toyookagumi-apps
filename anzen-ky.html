@@ -3194,12 +3194,19 @@ function applyKyMarks(xml, r, styleOverrides){
     if(idx===PATROL_EXCLUDE_INDEX){xml=setCellTextInXml(xml,patrolRightCells[i][0], '□');xml=setCellTextInXml(xml,patrolRightCells[i][1], '□');}
     else{xml=setCellTextInXml(xml,patrolRightCells[i][0], '☑');xml=setCellTextInXml(xml,patrolRightCells[i][1], '□');}
   });
-  // 指示事項・是正事項（現場代理人が櫻田泰貴のときは指定の3行を箇条書きで入れる）
+  // 指示事項・是正事項（現場代理人が櫻田泰貴・武内進のときは、それぞれ指定の3行を箇条書きで入れる）
+  // 現場代理人が武内進のとき（舗装補修工事向け）も、指定の3行を箇条書き・左詰めで入れる
+  const isTakeuchi=(r.genba||'').trim()==='武内進';
   if(isSakurada){
     const li=styleOverrides&&styleOverrides.leftInstr; // 左詰めスタイル（無ければ既定のまま）
     xml=setCellTextInXml(xml,'G'+L.instr, '・施工箇所を明確に区画・明示し、作業範囲を関係者に周知すること。', li);
     xml=setCellTextInXml(xml,'G'+(L.instr+1), '・切断・撤去箇所については、段差や開口部が生じないよう適切に養生すること。', li);
     xml=setCellTextInXml(xml,'G'+(L.instr+2), '・工事終了時は、施工箇所及び周辺を点検し、通行車両・歩行者の安全を確保すること。', li);
+  }else if(isTakeuchi){
+    const li=styleOverrides&&styleOverrides.leftInstr;
+    xml=setCellTextInXml(xml,'G'+L.instr, '・安全チョッキを必ず着用し、通行車両・歩行者の誘導と安全確保を徹底すること。', li);
+    xml=setCellTextInXml(xml,'G'+(L.instr+1), '・舗装の切削・撤去箇所は、段差が生じないよう養生し、区画を明示すること。', li);
+    xml=setCellTextInXml(xml,'G'+(L.instr+2), '・合材・乳剤など高温の材料を扱うときは、火傷に注意して作業すること。', li);
   }else{
     xml=setCellTextInXml(xml,'G'+L.instr, '掘削箇所の明示をすること。');
     xml=setCellTextInXml(xml,'G'+(L.instr+1), '工事終了時は、鉄板で開口部を養生すること。');
