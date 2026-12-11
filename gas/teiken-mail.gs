@@ -2,7 +2,7 @@
 //  定検ナビ  期限お知らせメール（Google Apps Script）
 //
 //  毎朝1回 定検ナビのデータを確認し、次のタイミングでメールを送ります。
-//   ・車検 …………… 満了日の3か月前 ／ 当日
+//   ・車検 …………… 満了日の1か月前 ／ 当日
 //   ・特定自主検査 … 期限の1か月前 ／ 当日
 //   ・測定機器の校正 … 有効期限の1か月前 ／ 当日
 //  同じお知らせは1回だけ送ります（朝の実行が抜けた日があっても、翌日に送ります）。
@@ -84,7 +84,7 @@ function listItems() {
       out.push({ key: `${v.id}-${label}-${ymd(dueDate)}`, name, info, label, due: dueDate, leadMonths, ym });
     };
     if (v.tokTarget && v.tokLast) push("特定自主検査", addMonths(parseD(v.tokLast), v.tokInt || 12), 1, false);
-    if (v.shkTarget && v.shkExp) push("車検満了", parseD(v.shkExp), 3, false);
+    if (v.shkTarget && v.shkExp) push("車検満了", parseD(v.shkExp), 1, false);
     if (v.calTarget && v.calLast) push("校正", addMonths(parseD(v.calLast), v.calInt || 12), 1, true);
   });
   return out;
