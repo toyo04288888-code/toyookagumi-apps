@@ -796,7 +796,7 @@ function buildICS(){
     if(v.shkTarget&&shakenNext(v))items.push(["車検満了",shakenNext(v)]);
     if(v.calTarget&&calNext(v))items.push(["校正",calNext(v)]);
     items.forEach(([label,dt])=>{
-      const lead=label.includes("車検")?3:1;
+      const lead=1;
       const nm=v.name||v.maker||"";
       const info=`${v.maker||""}${v.kanri?" / "+v.kanri:""}${v.bangou?" / "+v.bangou:""}`;
       pushEv(L,stamp,`${v.id}-${label}-r-${icsDate(dt)}@toyooka`,addMonths(dt,-lead),
